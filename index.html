@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#efe6d5">
+    <meta name="description" content="Une déclaration spéciale">
+    <title>Une Déclaration Spéciale</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Canvas Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <!-- Polices Google Fonts Romantiques -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,600&family=Great+Vibes&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --cream: #efe6d5;
+            --cream-soft: #f7f2e8;
+            --ink: #2b0814;
+            --ink-soft: #6b5b53;
+            --accent: #9c6b52;
+            --line: rgba(43, 8, 20, 0.1);
+        }
+
+        html {
+            /* Evite le débordement horizontal causé par les animations/rotations sur mobile */
+            overflow-x: hidden;
+            width: 100%;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: var(--cream);
+            color: var(--ink);
+            overflow-x: hidden;
+            width: 100%;
+            /* Empêche le zoom/relâche tactile sur les boutons interactifs */
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        img {
+            max-width: 100%;
+        }
+
+        /* Tailles fluides : s'adaptent en continu entre mobile et desktop
+           plutôt que de sauter brutalement à chaque breakpoint Tailwind */
+        .fluid-h1 {
+            font-size: clamp(2.25rem, 6vw + 1rem, 4.5rem);
+        }
+
+        .fluid-h1-cursive {
+            font-size: clamp(2.75rem, 9vw + 1rem, 6rem);
+        }
+
+        .fluid-quote {
+            font-size: clamp(1.15rem, 2.2vw + 0.9rem, 1.6rem);
+        }
+
+        .fluid-final-cursive {
+            font-size: clamp(2.25rem, 7vw + 1rem, 4.5rem);
+        }
+
+        .fluid-letter-question {
+            font-size: clamp(2.25rem, 8vw + 0.5rem, 3.75rem);
+        }
+
+        /* Cible tactile confortable + pas de délai de tap sur mobile */
+        button, .memory-frame {
+            touch-action: manipulation;
+        }
+
+        .font-serif-romantic {
+            font-family: 'Cormorant Garamond', serif;
+        }
+
+        .font-cursive-title {
+            font-family: 'Great Vibes', cursive;
+        }
+
+        .font-handwriting {
+            font-family: 'Alex Brush', cursive;
+        }
+
+        /* Canvas de fond : quelques particules très discrètes, dans l'esprit épuré */
+        #magic-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            pointer-events: none;
+            z-index: 0;
+            opacity: 0.5;
+        }
+
+        /* --- ECRAN D'ENVELOPPE (première étape avant la lettre) --- */
+        #envelope-screen {
+            position: fixed;
+            inset: 0;
+            height: 100vh;
+            height: 100dvh;
+            z-index: 110;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2.5rem;
+            background: var(--cream);
+            border-top: 3px solid var(--ink);
+            cursor: pointer;
+            transition: opacity 0.6s ease, visibility 0.6s ease;
+        }
+
+        #envelope-screen.envelope-hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .envelope {
+            position: relative;
+            width: clamp(220px, 60vw, 320px);
+            aspect-ratio: 4 / 2.7;
+            filter: drop-shadow(0 25px 35px rgba(43, 8, 20, 0.18));
+        }
+
+        .envelope-body {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(160deg, #f7f0e2, #ecdfc4);
+            border: 1px solid rgba(43, 8, 20, 0.08);
+            border-radius: 10px;
+        }
+
+        .envelope-body::after {
+            /* Trait de pliure bas, façon enveloppe */
+            content: '';
+            position: absolute;
+            left: 12%;
+            right: 12%;
+            bottom: 22%;
+            height: 1px;
+            background: rgba(43, 8, 20, 0.12);
+        }
+
+        .envelope-flap {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 58%;
+            background: linear-gradient(150deg, #fbf6ec, #eadfc8);
+            clip-path: polygon(0 0, 100% 0, 50% 100%);
+            transform-origin: top center;
+            transition: transform 0.7s cubic-bezier(0.65, 0, 0.35, 1);
+            border-radius: 10px 10px 0 0;
+        }
+
+        #envelope-screen.opening .envelope-flap {
+            transform: rotateX(-150deg);
+        }
+
+        .envelope-seal {
+            position: absolute;
+            top: calc(58% - 26px);
+            left: 50%;
+            transform: translateX(-50%);
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 30%, #6e1226, var(--ink) 70%);
+            box-shadow: 0 6px 14px rgba(43, 8, 20, 0.35), inset 0 1px 2px rgba(255,255,255,0.15);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--cream);
+            font-size: 1.15rem;
+            z-index: 2;
+            transition: opacity 0.4s ease, transform 0.4s ease;
+        }
+
+        #envelope-screen.opening .envelope-seal {
+            opacity: 0;
+            transform: translateX(-50%) scale(0.4);
+        }
+
+        .envelope-hint-arrow {
+            animation: gentleBounce 2s ease-in-out infinite;
+            color: var(--ink-soft);
+            font-size: 1.1rem;
+        }
+
+        @keyframes gentleBounce {
+            0%, 100% { transform: translateY(0); opacity: 0.6; }
+            50% { transform: translateY(-6px); opacity: 1; }
+        }
+
+        .envelope-hint-text {
+            font-family: 'Cormorant Garamond', serif;
+            letter-spacing: 0.3em;
+            font-size: 0.8rem;
+            color: var(--accent);
+            text-transform: uppercase;
+        }
+
+        /* --- STYLES DE LA LETTRE D'OUVERTURE (esthétique épurée/crème type "Dis Oui") --- */
+        #letter-modal {
+            position: fixed;
+            inset: 0;
+            height: 100vh;
+            height: 100dvh;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--cream);
+            padding: 1rem;
+            overflow-y: auto;
+            transition: opacity 0.8s ease, visibility 0.8s ease;
+        }
+
+        #letter-modal.closed {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .letter-frame {
+            position: relative;
+            max-width: 28rem;
+            width: 100%;
+            margin: auto;
+            border: 1px solid rgba(43, 8, 20, 0.18);
+            border-radius: 6px;
+            padding: 10px;
+        }
+
+        .letter-badge {
+            position: absolute;
+            top: -14px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #a9824f;
+            color: #fdf9f0;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 0.62rem;
+            font-weight: 700;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            padding: 0.4rem 0.9rem;
+            border-radius: 3px;
+            box-shadow: 0 4px 10px rgba(43, 8, 20, 0.2);
+            white-space: nowrap;
+        }
+
+        .letter-card {
+            background: #fbf6ec;
+            border: 1px solid rgba(43, 8, 20, 0.12);
+            border-radius: 2px;
+            width: 100%;
+            padding: 2.5rem 1.5rem 2rem;
+            text-align: center;
+            position: relative;
+            transform: scale(1);
+            transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @media (min-width: 640px) {
+            .letter-card {
+                padding: 3rem 2.5rem 2.5rem;
+            }
+        }
+
+        .letter-eyebrow {
+            display: inline-block;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 0.7rem;
+            font-weight: 500;
+            letter-spacing: 0.25em;
+            text-transform: uppercase;
+            color: #a39a8d;
+            letter-spacing: 0.02em;
+        }
+
+        .letter-hint {
+            font-size: 0.85rem;
+            color: #9a938a;
+            font-weight: 400;
+        }
+
+        /* Animation du bouton NON fuyant */
+        #btn-no {
+            transition: left 0.25s ease-out, top 0.25s ease-out;
+            z-index: 105;
+        }
+
+        /* Animation au défilement (Scroll Reveal) */
+        .reveal-item {
+            opacity: 0;
+            transform: translateY(40px) scale(0.97);
+            transition: all 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+            will-change: opacity, transform;
+        }
+
+        .reveal-item.active {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+
+        /* Cartes de texte : sobres, blanches, esprit "Dis Oui" */
+        .glass-romantic {
+            background: #ffffff;
+            border: 1px solid var(--line);
+            box-shadow: 0 20px 45px rgba(43, 8, 20, 0.08);
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Cadres photo style Polaroid, ton chaleureux */
+        .memory-frame {
+            background: #ffffff;
+            padding: 10px 10px 18px 10px;
+            border-radius: 12px;
+            box-shadow: 0 15px 35px rgba(43, 8, 20, 0.12);
+            border: 1px solid var(--line);
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            cursor: pointer;
+            position: relative;
+            max-width: 100%;
+        }
+
+        @media (min-width: 640px) {
+            .memory-frame {
+                padding: 14px 14px 22px 14px;
+            }
+        }
+
+        .memory-frame:hover {
+            transform: translateY(-8px) scale(1.02) rotate(0deg) !important;
+            box-shadow: 0 25px 50px rgba(43, 8, 20, 0.18);
+            z-index: 30;
+        }
+
+        .memory-frame img {
+            display: block;
+            width: 100%;
+            /* Ratio fluide au lieu d'une hauteur fixe en px : évite l'étirement/écrasement
+               des photos sur les petits écrans et les tablettes */
+            aspect-ratio: 4 / 5;
+            height: auto;
+            object-fit: cover;
+            border-radius: 6px;
+        }
+
+        .memory-frame p {
+            color: var(--ink);
+            font-family: 'Alex Brush', cursive;
+            font-size: clamp(1.35rem, 4vw, 1.8rem);
+            text-align: center;
+            margin-top: 10px;
+            line-height: 1.15;
+            padding: 0 4px;
+        }
+
+        /* Animation des étincelles au clic */
+        .click-heart {
+            position: fixed;
+            pointer-events: none;
+            color: var(--accent);
+            font-size: 1.5rem;
+            animation: floatUpAndFade 1.2s ease-out forwards;
+            z-index: 999;
+        }
+
+        @keyframes floatUpAndFade {
+            0% { transform: translate(-50%, -50%) scale(0.6) rotate(0deg); opacity: 1; }
+            100% { transform: translate(-50%, -120px) scale(1.4) rotate(20deg); opacity: 0; }
+        }
+
+        /* Personnalisation Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--cream);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(to bottom, var(--ink), var(--accent));
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="relative min-h-screen" onclick="handleFirstClickInteraction(event)">
+
+    <!-- ECRAN D'ENVELOPPE : PREMIÈRE ÉTAPE -->
+    <div id="envelope-screen" onclick="openEnvelope()">
+        <div class="envelope">
+            <div class="envelope-body"></div>
+            <div class="envelope-flap"></div>
+            <div class="envelope-seal">♥</div>
+        </div>
+        <div class="text-center space-y-2">
+            <div class="envelope-hint-arrow">↑</div>
+            <p class="envelope-hint-text">Touche la lettre</p>
+        </div>
+    </div>
+
+    <!-- ECRAN D'OUVERTURE : LA LETTRE D'AMOUR -->
+    <div id="letter-modal" class="closed">
+        <div class="letter-frame">
+            <span class="letter-badge">Essaie de dire non</span>
+            <div class="letter-card space-y-5 sm:space-y-6 text-gray-800">
+                <p class="letter-eyebrow">Pour toi, Maëva</p>
+
+                <p class="font-cursive-title fluid-letter-question text-[color:var(--ink)] leading-normal break-words">
+                    Veux-tu que je t'épouse ?
+                </p>
+
+                <p class="letter-hint">(dire non ne sert à rien, mais tu peux essayer)</p>
+
+                <div id="buttons-wrapper" class="relative min-h-[64px] flex flex-wrap items-center justify-center gap-3 sm:gap-4 pt-4">
+                    <!-- Bouton OUI -->
+                    <button id="btn-yes" onclick="acceptLetterProposal()" class="px-8 sm:px-10 py-2.5 sm:py-3 rounded bg-[#2b0814] hover:bg-[#40101f] text-white font-semibold text-sm sm:text-base tracking-wide shadow-sm transition-all">
+                        Oui
+                    </button>
+
+                    <!-- Bouton NON (Impossible à attraper !) -->
+                    <button id="btn-no" onmouseover="moveNoButton()" ontouchstart="moveNoButton()" onclick="moveNoButton()" class="px-8 sm:px-10 py-2.5 sm:py-3 rounded bg-transparent border border-[rgba(43,8,20,0.25)] text-[color:var(--ink)] font-semibold text-sm sm:text-base tracking-wide transition-all">
+                        Non
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Canvas pour les particules discrètes -->
+    <canvas id="magic-canvas"></canvas>
+
+    <!-- Fichier Audio local du projet -->
+    <audio id="bg-music" loop preload="auto">
+        <source src="George Michael - Careless Whisper (Official Video).mp3" type="audio/mpeg">
+        <source src="careless-whisper.mp3" type="audio/mpeg">
+    </audio>
+
+    <!-- Header discret -->
+    <header class="fixed top-0 left-0 w-full z-40 p-4 sm:p-6 flex justify-between items-center bg-[color:var(--cream-soft)]/90 backdrop-blur-md border-b border-[color:var(--line)]">
+        <div class="flex items-center gap-2 sm:gap-3 mx-auto">
+            <span class="text-[color:var(--accent)] text-lg sm:text-xl">♥</span>
+            <span class="font-serif-romantic italic text-sm sm:text-lg tracking-widest text-[color:var(--ink)] uppercase">Pour Toujours</span>
+            <span class="text-[color:var(--accent)] text-lg sm:text-xl">♥</span>
+        </div>
+    </header>
+
+    <!-- Conteneur Principal -->
+    <main class="relative z-10 max-w-4xl mx-auto px-4 sm:px-5 pt-24 sm:pt-32 pb-16 sm:pb-24 space-y-16 sm:space-y-28">
+
+        <!-- Section Titre d'En-tête -->
+        <section class="text-center space-y-8 pt-8 reveal-item active">
+            <div class="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-white border border-[color:var(--line)] text-[color:var(--accent)] text-xs tracking-widest uppercase font-medium shadow-sm">
+                <span>Mon Amour, Mon Évidence</span>
+            </div>
+            
+            <h1 class="font-serif-romantic fluid-h1 font-normal text-[color:var(--ink)] leading-tight break-words">
+                Pourquoi cette demande en mariage,<br>
+                <span class="font-cursive-title fluid-h1-cursive text-[color:var(--accent)] block mt-3 font-normal break-words">tu te demandes ?</span>
+            </h1>
+
+            <div class="w-24 h-px bg-[color:var(--line)] mx-auto"></div>
+            
+            <p class="text-[color:var(--ink-soft)] text-base md:text-lg max-w-xl mx-auto px-2 font-light leading-relaxed italic">
+                Chaque seconde auprès de toi transforme mon existence. Laisse-moi te dire ce que mon âme ressent...
+            </p>
+        </section>
+
+        <!-- Paragraphe 1 & Galerie 1 -->
+        <section class="space-y-12 reveal-item">
+            <div class="glass-romantic p-6 sm:p-8 md:p-12 rounded-2xl sm:rounded-3xl">
+                <p class="font-serif-romantic fluid-quote text-[color:var(--ink)] leading-relaxed italic font-light">
+                    « Car depuis maintenant un mois, notre amour me fait chavirer. Je sais que ça peut paraître rapide, mais ce que je ressens pour toi est sincère et profond. J’aimerais pouvoir rester à tes côtés jusqu’au bout de ma vie, partager chaque étape avec toi et construire notre avenir ensemble. »
+                </p>
+            </div>
+
+            <!-- Photos 1 & 2 -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-10 pt-4">
+                <div class="memory-frame md:-rotate-2" onclick="openLightbox(0)">
+                    <img id="img-0" src="image1.webp" alt="Notre danse sous les étoiles" loading="eager" onerror="tryNextExtension(this, 'image1')">
+                    <p>Notre danse sous les étoiles</p>
+                </div>
+                <div class="memory-frame md:rotate-2" onclick="openLightbox(1)">
+                    <img id="img-1" src="image2.webp" alt="Ton prénom gravé contre moi" loading="eager" onerror="tryNextExtension(this, 'image2')">
+                    <p>Ton prénom gravé contre moi</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Paragraphe 2 & Galerie 2 -->
+        <section class="space-y-12 reveal-item">
+            <div class="glass-romantic p-6 sm:p-8 md:p-12 rounded-2xl sm:rounded-3xl">
+                <p class="font-serif-romantic fluid-quote text-[color:var(--ink)] leading-relaxed italic font-light">
+                    « Un jour, j’aimerais pouvoir fonder une famille avec toi, avoir un enfant, peu importe son prénom ou son caractère, et l’aimer de tout notre cœur. »
+                </p>
+            </div>
+
+            <!-- Photos 3, 4, 5 -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 sm:gap-8 pt-4">
+                <div class="memory-frame sm:-rotate-3" onclick="openLightbox(2)">
+                    <img id="img-2" src="image3.webp" alt="Nos têtes de folie et nos rires" loading="lazy" onerror="tryNextExtension(this, 'image3')">
+                    <p>Nos têtes de folie et nos rires</p>
+                </div>
+                <div class="memory-frame sm:rotate-1" onclick="openLightbox(3)">
+                    <img id="img-3" src="image4.webp" alt="Câlins & douceur infinie" loading="lazy" onerror="tryNextExtension(this, 'image4')">
+                    <p>Câlins & douceur infinie</p>
+                </div>
+                <div class="memory-frame sm:-rotate-2" onclick="openLightbox(4)">
+                    <img id="img-4" src="image5.webp" alt="Toujours complices et uniques" loading="lazy" onerror="tryNextExtension(this, 'image5')">
+                    <p>Toujours complices et uniques</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Paragraphe 3 & Galerie 3 -->
+        <section class="space-y-12 reveal-item">
+            <div class="glass-romantic p-6 sm:p-8 md:p-12 rounded-2xl sm:rounded-3xl">
+                <p class="font-serif-romantic fluid-quote text-[color:var(--ink)] leading-relaxed italic font-light">
+                    « Je n’oublierai jamais tous nos souvenirs ensemble, tous ces moments passés à tes côtés, les rires, les discussions, les petits moments simples qui ont rendu notre histoire si particulière. »
+                </p>
+            </div>
+
+            <!-- Photos 6 & 7 -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-10 pt-4">
+                <div class="memory-frame md:rotate-3" onclick="openLightbox(5)">
+                    <img id="img-5" src="image6.webp" alt="Ce baiser qui fait tout oublier" loading="lazy" onerror="tryNextExtension(this, 'image6')">
+                    <p>Ce baiser qui fait tout oublier</p>
+                </div>
+                <div class="memory-frame md:-rotate-1" onclick="openLightbox(6)">
+                    <img id="img-6" src="image7.webp" alt="Main dans la main vers notre avenir" loading="lazy" onerror="tryNextExtension(this, 'image7')">
+                    <p>Main dans la main vers notre avenir</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Déclaration Finale & Proposition -->
+        <section class="glass-romantic p-6 sm:p-10 md:p-16 rounded-[1.5rem] sm:rounded-[2.5rem] text-center space-y-8 sm:space-y-10 reveal-item">
+            <p class="font-serif-romantic fluid-quote text-[color:var(--ink)] leading-relaxed font-light italic">
+                « Alors aujourd’hui, je ne te promets pas que tout sera toujours parfait, mais je te promets de faire de mon mieux pour avancer avec toi, de te respecter, de t’aimer et de ne jamais oublier tout ce que nous avons construit ensemble. »
+            </p>
+
+            <div class="pt-6 sm:pt-8 border-t border-[color:var(--line)] space-y-6 sm:space-y-8">
+                <h2 class="font-cursive-title fluid-final-cursive text-[color:var(--accent)] leading-tight font-normal break-words">
+                    Je t’aime, et j’aimerais que notre histoire ne s’arrête jamais.
+                </h2>
+
+                <p class="text-[color:var(--ink)] text-lg sm:text-xl font-medium tracking-wide">Veux-tu vivre cette aventure éternelle avec moi ?</p>
+
+                <!-- Boutons d'interaction -->
+                <div class="flex flex-col sm:flex-row flex-wrap justify-center items-center gap-4 sm:gap-6 pt-4">
+                    <button onclick="celebrate('oui')" class="w-full sm:w-auto px-8 sm:px-10 py-4 sm:py-5 rounded-full bg-[#2b0814] hover:bg-[#40101f] text-white font-semibold text-lg sm:text-xl shadow-md transform hover:scale-105 transition-all duration-300">
+                        Oui, mille fois oui !
+                    </button>
+                    <button onclick="celebrate('infini')" class="w-full sm:w-auto px-8 sm:px-10 py-4 sm:py-5 rounded-full bg-transparent hover:bg-white text-[color:var(--ink)] border border-[color:var(--line)] font-semibold text-lg sm:text-xl transform hover:scale-105 transition-all duration-300">
+                        Pour l'éternité
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Modal Lightbox Grand Écran -->
+    <div id="lightbox" class="fixed inset-0 z-50 bg-black/95 hidden backdrop-blur-xl flex items-center justify-center p-3 sm:p-4 transition-all" onclick="closeLightbox()">
+        <div class="max-w-4xl w-full max-h-[95vh] max-h-[95dvh] relative p-2 sm:p-4 text-center" onclick="event.stopPropagation()">
+            <button onclick="closeLightbox()" aria-label="Fermer" class="absolute -top-10 sm:-top-12 right-0 w-10 h-10 flex items-center justify-center text-white text-3xl sm:text-4xl font-light hover:text-[color:var(--accent)] transition">✕</button>
+            <img id="lightbox-img" src="" class="max-w-full max-h-[65vh] max-h-[65dvh] sm:max-h-[75vh] rounded-2xl shadow-2xl mx-auto object-contain border border-white/20">
+            <p id="lightbox-caption" class="text-[color:var(--cream)] font-handwriting text-2xl sm:text-3xl md:text-4xl mt-4 sm:mt-6 px-2"></p>
+        </div>
+    </div>
+
+    <!-- Modal de Célébration -->
+    <div id="celebration-modal" class="fixed inset-0 z-50 bg-black/50 hidden backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+        <div class="glass-romantic max-w-lg w-full p-6 sm:p-10 rounded-2xl sm:rounded-3xl text-center space-y-6 sm:space-y-8 max-h-[90vh] max-h-[90dvh] overflow-y-auto">
+            <div class="text-5xl sm:text-6xl">♥</div>
+            <h3 class="font-serif-romantic text-2xl sm:text-4xl font-bold text-[color:var(--ink)]">Mon cœur t'appartient !</h3>
+            <p class="text-[color:var(--ink-soft)] text-base sm:text-xl font-light leading-relaxed italic">
+                Merci de rendre chaque jour extraordinaire. Je te promets de t'aimer passionnément, aujourd'hui, demain et pour toujours.
+            </p>
+            <button onclick="closeCelebration()" class="px-6 sm:px-8 py-3 rounded-full bg-[#2b0814] hover:bg-[#40101f] text-white font-medium shadow-md transition">
+                Fermer avec tout mon amour
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- 0. Ouverture de l'enveloppe (première étape) ---
+        let envelopeOpened = false;
+
+        function openEnvelope() {
+            if (envelopeOpened) return;
+            envelopeOpened = true;
+
+            const envelopeScreen = document.getElementById('envelope-screen');
+            const letterModal = document.getElementById('letter-modal');
+
+            envelopeScreen.classList.add('opening');
+
+            // Petite étincelle de cœur au clic sur le sceau
+            createClickHeart(window.innerWidth / 2, window.innerHeight / 2);
+
+            setTimeout(() => {
+                envelopeScreen.classList.add('envelope-hidden');
+                letterModal.classList.remove('closed');
+            }, 550);
+        }
+
+        // --- 1. Esquive du bouton NON ---
+        function moveNoButton() {
+            const btnNo = document.getElementById('btn-no');
+            if (!btnNo) return;
+
+            const padding = 20;
+            const btnWidth = btnNo.offsetWidth || 100;
+            const btnHeight = btnNo.offsetHeight || 40;
+
+            const maxX = window.innerWidth - btnWidth - padding;
+            const maxY = window.innerHeight - btnHeight - padding;
+
+            const randomX = Math.max(padding, Math.floor(Math.random() * maxX));
+            const randomY = Math.max(padding, Math.floor(Math.random() * maxY));
+
+            btnNo.style.position = 'fixed';
+            btnNo.style.left = `${randomX}px`;
+            btnNo.style.top = `${randomY}px`;
+        }
+
+        // --- 2. Acceptation de la lettre (Bouton OUI) ---
+        let musicStarted = false;
+
+        function acceptLetterProposal() {
+            const letterModal = document.getElementById('letter-modal');
+            letterModal.classList.add('closed');
+
+            // Lancement de la musique Careless Whisper
+            const audio = document.getElementById('bg-music');
+            audio.play().then(() => {
+                musicStarted = true;
+            }).catch(err => {
+                console.log("Audio en attente : ", err);
+            });
+
+            // Lancement d'une belle pluie de confettis
+            celebrate('oui');
+        }
+
+        function handleFirstClickInteraction(e) {
+            createClickHeart(e.clientX, e.clientY);
+
+            if (!musicStarted) {
+                const audio = document.getElementById('bg-music');
+                audio.play().then(() => {
+                    musicStarted = true;
+                }).catch(err => {
+                    console.log("Audio : ", err);
+                });
+            }
+        }
+
+        function createClickHeart(x, y) {
+            const heart = document.createElement('div');
+            heart.className = 'click-heart';
+            heart.innerHTML = '♥';
+            heart.style.left = x + 'px';
+            heart.style.top = y + 'px';
+            document.body.appendChild(heart);
+
+            setTimeout(() => heart.remove(), 1200);
+        }
+
+        // --- 3. Animations au défilement (Scroll Reveal) ---
+        const observerOptions = {
+            root: null,
+            threshold: 0.15
+        };
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('active');
+                }
+            });
+        }, observerOptions);
+
+        document.querySelectorAll('.reveal-item').forEach(item => {
+            observer.observe(item);
+        });
+
+        // --- 4. Détecteur d'extensions d'images automatique ---
+        const extensions = ['.webp', '.png', '.jpg', '.jpeg'];
+        function tryNextExtension(img, baseName) {
+            let currentSrc = img.src;
+            let currentExtIndex = extensions.findIndex(ext => currentSrc.endsWith(ext));
+            
+            if (currentExtIndex !== -1 && currentExtIndex < extensions.length - 1) {
+                img.src = baseName + extensions[currentExtIndex + 1];
+            } else {
+                img.src = 'https://images.unsplash.com/photo-1518199266791-5375a83190b7?auto=format&fit=crop&w=600&q=80';
+            }
+        }
+
+        // --- 5. Lightbox Agrandissement ---
+        const captions = [
+            "Notre danse sous les étoiles",
+            "Ton prénom gravé contre moi",
+            "Nos têtes de folie et nos rires",
+            "Câlins & douceur infinie",
+            "Toujours complices et uniques",
+            "Ce baiser qui fait tout oublier",
+            "Main dans la main vers notre avenir"
+        ];
+
+        function openLightbox(index) {
+            const img = document.getElementById(`img-${index}`);
+            const lightbox = document.getElementById('lightbox');
+            const lightboxImg = document.getElementById('lightbox-img');
+            const lightboxCaption = document.getElementById('lightbox-caption');
+
+            lightboxImg.src = img.src;
+            lightboxCaption.textContent = captions[index] || "";
+            lightbox.classList.remove('hidden');
+        }
+
+        function closeLightbox() {
+            document.getElementById('lightbox').classList.add('hidden');
+        }
+
+        // --- 6. Effet de Célébration (Confetti ton chaleureux) ---
+        function celebrate(type) {
+            const duration = 4 * 1000;
+            const end = Date.now() + duration;
+            const warmPalette = ['#2b0814', '#9c6b52', '#efe6d5', '#ffffff', '#c98b6e'];
+
+            (function frame() {
+                confetti({
+                    particleCount: 7,
+                    angle: 60,
+                    spread: 60,
+                    origin: { x: 0 },
+                    colors: warmPalette
+                });
+                confetti({
+                    particleCount: 7,
+                    angle: 120,
+                    spread: 60,
+                    origin: { x: 1 },
+                    colors: warmPalette
+                });
+
+                if (Date.now() < end) {
+                    requestAnimationFrame(frame);
+                }
+            }());
+
+            setTimeout(() => {
+                document.getElementById('celebration-modal').classList.remove('hidden');
+            }, 600);
+        }
+
+        function closeCelebration() {
+            document.getElementById('celebration-modal').classList.add('hidden');
+        }
+
+        // --- 7. Animation du Canvas discret (petits cœurs très légers) ---
+        const canvas = document.getElementById('magic-canvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class Particle {
+            constructor() {
+                this.reset();
+            }
+
+            reset() {
+                this.x = Math.random() * canvas.width;
+                this.y = canvas.height + Math.random() * 80;
+                this.size = Math.random() * 8 + 5;
+                this.speedY = Math.random() * 0.5 + 0.2;
+                this.speedX = Math.random() * 0.3 - 0.15;
+                this.opacity = Math.random() * 0.25 + 0.08;
+                this.rotation = Math.random() * 360;
+                this.rotationSpeed = Math.random() * 0.5 - 0.25;
+            }
+
+            update() {
+                this.y -= this.speedY;
+                this.x += this.speedX + Math.sin(this.y * 0.01) * 0.2;
+                this.rotation += this.rotationSpeed;
+
+                if (this.y < -30) {
+                    this.reset();
+                }
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate((this.rotation * Math.PI) / 180);
+                ctx.globalAlpha = this.opacity;
+                ctx.fillStyle = '#9c6b52';
+                ctx.font = `${this.size}px serif`;
+                ctx.fillText('♥', 0, 0);
+                ctx.restore();
+            }
+        }
+
+        const particles = Array.from({ length: 18 }, () => new Particle());
+
+        function animateMagicCanvas() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles.forEach(p => {
+                p.update();
+                p.draw();
+            });
+            requestAnimationFrame(animateMagicCanvas);
+        }
+        animateMagicCanvas();
+    </script>
+</body>
+</html>
